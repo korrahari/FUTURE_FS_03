@@ -1,0 +1,21 @@
+[
+  {"name": "Aurora Dream Latte", "file": "aurora-dream-latte.jpg"},
+  {"name": "Quantum Espresso", "file": "quantum-espresso.jpg"},
+  {"name": "Cyber Mocha", "file": "cyber-mocha.jpg"},
+  {"name": "Nebula Cold Brew", "file": "nebula-cold-brew.jpg"},
+  {"name": "Starlight Cappuccino", "file": "starlight-cappuccino.jpg"},
+  {"name": "Galactic Flat White", "file": "galactic-flat-white.jpg"},
+  {"name": "Classic Americano", "file": "classic-americano.jpg"},
+  {"name": "Caramel Macchiato", "file": "caramel-macchiato.jpg"},
+  {"name": "Hazelnut Latte", "file": "hazelnut-latte.jpg"},
+  {"name": "Mocha Deluxe", "file": "mocha-deluxe.jpg"},
+  {"name": "Aurora Iced Latte", "file": "aurora-iced-latte.jpg"},
+  {"name": "Cosmic Cold Brew", "file": "cosmic-cold-brew.jpg"},
+  {"name": "Stellar Iced Americano", "file": "stellar-iced-americano.jpg"},
+  {"name": "Celestial Chai", "file": "celestial-chai.jpg"},
+  {"name": "Zen Matcha", "file": "zen-matcha.jpg"},
+  {"name": "Milky Way Earl Grey", "file": "milky-way-earl-grey.jpg"},
+  {"name": "Aurora Berry Refresher", "file": "aurora-berry-refresher.jpg"},
+  {"name": "Solar Citrus Fizz", "file": "solar-citrus-fizz.jpg"},
+  {"name": "Galaxy Green Refresher", "file": "galaxy-green-refresher.jpg"}
+]

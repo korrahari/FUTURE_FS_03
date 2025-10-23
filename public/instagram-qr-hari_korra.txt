@@ -1,0 +1,3 @@
+// Instagram QR code for @hari_korra_
+// Place this image in the public directory for static serving
+// Usage: <img src="/instagram-qr-hari_korra.png" alt="Instagram QR for @hari_korra_" />
