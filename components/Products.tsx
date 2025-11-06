@@ -161,8 +161,21 @@ export default function Products() {
     if (typeof window === 'undefined') return;
     const stored = localStorage.getItem('auroraCart');
     const cart = stored ? JSON.parse(stored) : [];
-    cart.push({ name: product.name, price: product.price });
+    // If item already exists, increment quantity
+    const existing = cart.find((it: any) => it.name === product.name);
+    if (existing) {
+      existing.quantity = (existing.quantity || 1) + 1;
+    } else {
+      cart.push({ name: product.name, price: product.price, quantity: 1 });
+    }
     localStorage.setItem('auroraCart', JSON.stringify(cart));
+    // Notify same-tab listeners that the cart changed (storage events don't fire in the same tab)
+    try {
+      window.dispatchEvent(new CustomEvent('auroraCartUpdated'));
+        window.dispatchEvent(new CustomEvent('auroraCartOpen'));
+    } catch (e) {
+      // ignore in non-browser contexts
+    }
     setAddedMsg(`${product.name} added to cart!`);
     setTimeout(() => setAddedMsg(null), 1500);
   }

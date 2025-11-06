@@ -1,73 +1,136 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import Cart from './Cart';
 
 function getCartCount() {
   if (typeof window === 'undefined') return 0;
   const stored = localStorage.getItem('auroraCart');
-  return stored ? JSON.parse(stored).length : 0;
+  if (!stored) return 0;
+  try {
+    const cart = JSON.parse(stored);
+    return cart.reduce((sum: number, it: any) => sum + (it.quantity || 1), 0);
+  } catch (e) {
+    return 0;
+  }
 }
-import Link from 'next/link';
 
 export default function Header() {
-
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [user, setUser] = useState<string|null>(null);
+  const [user, setUser] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement | null>(null);
+  const firstProfileItemRef = useRef<HTMLAnchorElement | HTMLButtonElement | null>(null);
+  const ordersProfileItemRef = useRef<HTMLAnchorElement | null>(null);
+  const signOutProfileItemRef = useRef<HTMLButtonElement | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
-
+  const router = useRouter();
 
   useEffect(() => {
-    setUser(typeof window !== 'undefined' ? localStorage.getItem('auroraUser') : null);
+    const storedUser = typeof window !== 'undefined' ? localStorage.getItem('auroraUser') : null;
+    setUser(storedUser);
+    if (storedUser) {
+      try {
+        const prof = localStorage.getItem(`profile_${storedUser}`);
+        if (prof) {
+          const parsed = JSON.parse(prof);
+          if (parsed && parsed.name) setDisplayName(parsed.name);
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
     setCartCount(getCartCount());
-    // Listen for cart changes
+
     function handleStorage() {
       setCartCount(getCartCount());
+      const u = localStorage.getItem('auroraUser');
+      setUser(u);
+      if (u) {
+        try {
+          const prof = localStorage.getItem(`profile_${u}`);
+          if (prof) {
+            const parsed = JSON.parse(prof);
+            setDisplayName(parsed && parsed.name ? parsed.name : null);
+          } else {
+            setDisplayName(null);
+          }
+        } catch (e) {
+          setDisplayName(null);
+        }
+      } else {
+        setDisplayName(null);
+      }
     }
+
+    function handleCartUpdated() {
+      setCartCount(getCartCount());
+    }
+
+    function handleCartOpen() {
+      setCartOpen(true);
+    }
+
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    window.addEventListener('auroraCartUpdated', handleCartUpdated as EventListener);
+    window.addEventListener('auroraCartOpen', handleCartOpen as EventListener);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('auroraCartUpdated', handleCartUpdated as EventListener);
+      window.removeEventListener('auroraCartOpen', handleCartOpen as EventListener);
+    };
   }, []);
 
+  // close dropdown on outside click
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, []);
+
+  useEffect(() => {
+    if (profileOpen) {
+      setTimeout(() => {
+        try {
+          if (firstProfileItemRef.current) (firstProfileItemRef.current as HTMLElement).focus();
+        } catch (e) {}
+      }, 0);
+    }
+  }, [profileOpen]);
+
+  function maskEmail(e: string | null) {
+    if (!e) return '';
+    const parts = e.split('@');
+    if (parts.length !== 2) return '***';
+    const [local, domain] = parts;
+    if (local.length <= 2) return `**@${domain}`;
+    return `${local[0]}***${local[local.length - 1]}@${domain}`;
+  }
+
+  function getInitials(nameOrEmail: string | null) {
+    if (!nameOrEmail) return '';
+    const source = displayName || nameOrEmail;
+    const parts = source.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    const local = source.split('@')[0] || source;
+    return (local.slice(0, 2)).toUpperCase();
+  }
 
   function handleSignOut() {
     localStorage.removeItem('auroraUser');
     setUser(null);
     window.location.reload();
-  }
-
-  // Cart modal logic
-  function getCartItems() {
-    if (typeof window === 'undefined') return [];
-    const stored = localStorage.getItem('auroraCart');
-    return stored ? JSON.parse(stored) : [];
-  }
-
-
-  function handleCheckout() {
-    const items: { name: string; price: string }[] = getCartItems();
-    if (items.length === 0) return;
-    const total = items.reduce((sum: number, item: { price: string }) => sum + parseFloat(item.price.replace('$', '')), 0);
-    const order = {
-      date: new Date().toLocaleString(),
-      items,
-      total,
-      timestamp: Date.now()
-    };
-    const storedOrders = localStorage.getItem('auroraOrders');
-    const orders = storedOrders ? JSON.parse(storedOrders) : [];
-    orders.push(order);
-    localStorage.setItem('auroraOrders', JSON.stringify(orders));
-    localStorage.removeItem('auroraCart');
-    setCartCount(0);
-    setCartOpen(false);
-    alert('Order placed! You can view it in your Order History.');
-  }
-
-  function handleClearCart() {
-    localStorage.removeItem('auroraCart');
-    setCartCount(0);
-    setCartOpen(false);
   }
 
   return (
@@ -106,44 +169,52 @@ export default function Header() {
             </button>
             <Link href="/orders" className="ml-4 px-4 py-2 bg-gradient-to-r from-purple-500 to-blue-500 text-white rounded-full font-semibold hover:scale-105 transition-transform">Order History</Link>
 
-            {/* Cart Modal */}
-            {cartOpen && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-                <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full relative">
-                  <button onClick={() => setCartOpen(false)} className="absolute top-2 right-2 text-2xl text-gray-500 hover:text-pink-500">×</button>
-                  <h2 className="text-2xl font-bold mb-4 text-gradient bg-gradient-to-r from-pink-500 to-purple-600 bg-clip-text text-transparent">Your Cart</h2>
-                  {getCartItems().length === 0 ? (
-                    <div className="text-gray-500 text-center">Your cart is empty.</div>
-                  ) : (
-                    <ul className="mb-4 divide-y divide-gray-200">
-                      {getCartItems().map((item: any, i: number) => (
-                        <li key={i} className="py-2 flex justify-between items-center">
-                          <span className="font-semibold">{item.name}</span>
-                          <span className="text-purple-600 font-bold">{item.price}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <div className="flex justify-between items-center mt-6">
-                    <button onClick={handleClearCart} className="px-4 py-2 bg-gray-200 text-gray-700 rounded-full font-semibold hover:bg-pink-100">Clear Cart</button>
-                    <button onClick={handleCheckout} className="px-6 py-2 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full font-semibold hover:scale-105 transition-transform">Checkout</button>
-                  </div>
-                </div>
-              </div>
-            )}
+            <Cart open={cartOpen} onClose={() => setCartOpen(false)} onCartChange={() => setCartCount(getCartCount())} />
             {user ? (
-              <>
-                <span className="ml-4 px-3 py-1 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full font-semibold">{user}</span>
-                <Link href="/profile" className="ml-2 px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-full font-semibold hover:scale-105 transition-transform">Edit Profile</Link>
-                <button onClick={handleSignOut} className="ml-2 px-4 py-2 bg-gray-800 text-white rounded-full font-semibold hover:bg-pink-500 transition-colors">Sign Out</button>
-              </>
+              <div className="ml-4 relative" ref={profileRef}>
+                <button
+                  onClick={() => setProfileOpen(v => !v)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setProfileOpen(v => !v); }
+                    if (e.key === 'Escape') setProfileOpen(false);
+                  }}
+                  className="flex items-center space-x-3 px-3 py-1 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full font-semibold hover:opacity-95"
+                >
+                  <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-sm font-bold">{getInitials(user)}</div>
+                  <span>{`Welcome${displayName ? `, ${displayName}` : `, ${maskEmail(user)}`}`}</span>
+                  <svg className={`w-4 h-4 transition-transform ${profileOpen ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.06z" clipRule="evenodd"/></svg>
+                </button>
+
+                {profileOpen && (
+                  <div
+                    className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border py-2 z-50 transition transform duration-150 ease-out origin-top-right scale-100 opacity-100"
+                    role="menu"
+                    aria-orientation="vertical"
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        if (ordersProfileItemRef.current) (ordersProfileItemRef.current as HTMLElement).focus();
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (firstProfileItemRef.current) (firstProfileItemRef.current as HTMLElement).focus();
+                      } else if (e.key === 'Escape') {
+                        setProfileOpen(false);
+                      }
+                    }}
+                  >
+                    <button ref={firstProfileItemRef as any} onClick={() => { setProfileOpen(false); router.push('/profile'); }} className="w-full text-left px-4 py-2 text-gray-800 hover:bg-gray-100" role="menuitem">Edit Profile</button>
+                    <button ref={ordersProfileItemRef as any} onClick={() => { setProfileOpen(false); router.push('/orders'); }} className="w-full text-left px-4 py-2 text-gray-800 hover:bg-gray-100" role="menuitem">Order History</button>
+                    <button ref={signOutProfileItemRef as any} onClick={() => { setProfileOpen(false); handleSignOut(); }} className="w-full text-left px-4 py-2 text-gray-800 hover:bg-gray-100" role="menuitem">Sign Out</button>
+                  </div>
+                )}
+              </div>
             ) : (
               <Link href="/signin" className="ml-4 px-4 py-2 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full font-semibold hover:scale-105 transition-transform">Sign In</Link>
             )}
           </div>
 
           {/* Mobile Menu Button */}
-          <button 
+          <button
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             className="md:hidden text-white focus:outline-none"
           >
@@ -164,16 +235,43 @@ export default function Header() {
             <Link href="#about" className="block text-gray-200 hover:text-purple-400 transition-colors">About</Link>
             <Link href="/rewards" className="block text-blue-400 hover:text-pink-400 font-bold transition-colors">Rewards</Link>
             <Link href="/locations" className="block text-blue-400 hover:text-purple-400 font-bold transition-colors">Store Locator</Link>
-            <button className="w-full px-6 py-2 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full hover:shadow-lg hover:shadow-pink-500/50 transition-all duration-300">
+            <button onClick={() => setCartOpen(true)} className="w-full px-6 py-2 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full hover:shadow-lg hover:shadow-pink-500/50 transition-all duration-300">
               Order Now
             </button>
             {user ? (
-              <>
-                <span className="block mt-2 px-3 py-1 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full font-semibold">{user}</span>
-                <Link href="/profile" className="block mt-2 px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-full font-semibold hover:scale-105 transition-transform">Edit Profile</Link>
-                <Link href="/orders" className="block mt-2 px-4 py-2 bg-gradient-to-r from-purple-500 to-blue-500 text-white rounded-full font-semibold hover:scale-105 transition-transform">Order History</Link>
-                <button onClick={handleSignOut} className="w-full mt-2 px-4 py-2 bg-gray-800 text-white rounded-full font-semibold hover:bg-pink-500 transition-colors">Sign Out</button>
-              </>
+              <div className="block mt-2" ref={profileRef}>
+                <button
+                  onClick={() => setProfileOpen(v => !v)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setProfileOpen(v => !v); }
+                    if (e.key === 'Escape') setProfileOpen(false);
+                  }}
+                  className="w-full flex items-center justify-between px-4 py-2 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full font-semibold"
+                >
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-sm font-bold">{getInitials(user)}</div>
+                    <span>{`Welcome${displayName ? `, ${displayName}` : `, ${maskEmail(user)}`}`}</span>
+                  </div>
+                  <svg className={`w-4 h-4 ml-2 transition-transform ${profileOpen ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.06z" clipRule="evenodd"/></svg>
+                </button>
+                {profileOpen && (
+                  <div className="mt-2 space-y-2" role="menu" aria-orientation="vertical" onKeyDown={(e) => {
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      if (ordersProfileItemRef.current) (ordersProfileItemRef.current as HTMLElement).focus();
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      if (firstProfileItemRef.current) (firstProfileItemRef.current as HTMLElement).focus();
+                    } else if (e.key === 'Escape') {
+                      setProfileOpen(false);
+                    }
+                  }}>
+                    <button ref={firstProfileItemRef as any} onClick={() => { setProfileOpen(false); router.push('/profile'); }} className="w-full px-4 py-2 bg-blue-500 text-white rounded-full font-semibold" role="menuitem">Edit Profile</button>
+                    <button ref={ordersProfileItemRef as any} onClick={() => { setProfileOpen(false); router.push('/orders'); }} className="w-full px-4 py-2 bg-purple-500 text-white rounded-full font-semibold" role="menuitem">Order History</button>
+                    <button ref={signOutProfileItemRef as any} onClick={() => { setProfileOpen(false); handleSignOut(); }} className="w-full px-4 py-2 bg-gray-800 text-white rounded-full font-semibold" role="menuitem">Sign Out</button>
+                  </div>
+                )}
+              </div>
             ) : (
               <Link href="/signin" className="block mt-2 px-4 py-2 bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-full font-semibold hover:scale-105 transition-transform">Sign In</Link>
             )}
@@ -183,3 +281,4 @@ export default function Header() {
     </header>
   );
 }
+ 

@@ -22,6 +22,23 @@ export default function OrderHistory() {
       const stored = localStorage.getItem("auroraOrders");
       setOrders(stored ? JSON.parse(stored) : []);
     }
+    function handleOrdersUpdated() {
+      const stored = localStorage.getItem("auroraOrders");
+      setOrders(stored ? JSON.parse(stored) : []);
+    }
+    // same-tab event
+    window.addEventListener('auroraOrdersUpdated', handleOrdersUpdated as EventListener);
+    // cross-tab storage event
+    function handleStorage(e: StorageEvent) {
+      if (e.key === 'auroraOrders') {
+        handleOrdersUpdated();
+      }
+    }
+    window.addEventListener('storage', handleStorage as EventListener);
+    return () => {
+      window.removeEventListener('auroraOrdersUpdated', handleOrdersUpdated as EventListener);
+      window.removeEventListener('storage', handleStorage as EventListener);
+    };
   }, []);
 
   function handleCancel(index: number) {
